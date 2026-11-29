@@ -44,13 +44,12 @@ round(cbind(crude = coef(m_crude)[2:5], adjusted = coef(m_main)[2:5]), 2)
 
 
 # Interaction model
-# widowed = largest group -> reference level (only 4 married residents have no visits)
-# refit main model with the new reference
-# interaction: visit * marital3cat (= mains + 8 interaction terms)
-train_bin$marital3cat <- relevel(train_bin$marital3cat, ref = "widowed")
-m_main <- update(m_main, data = train_bin)
-
-m_int <- glm(Demqol_staff ~ visit * marital3cat + agecat + npi_symptoms_0 + chc_04,
+# same final interaction as the linear model (02_model_training.R):
+# visit * married (yes/no, 4 interaction terms); married + single = the 3 marital groups
+# (widowed = reference, set in 01_data_split.R, so no relevel needed here)
+# NOTE: all 4 married residents without visits are below the median -> separation,
+#       the married and visit:married coefficients are not estimable (SE ~ 439)
+m_int <- glm(Demqol_staff ~ visit * married + single + agecat + npi_symptoms_0 + chc_04,
             data = train_bin, family=binomial)
 anova(m_main, m_int, test = "Chisq")
 
@@ -78,5 +77,6 @@ results <- list(
             sigma = s$sigma, s$fstatistic)
 )
 
-saveRDS(m_final, here("R", "m_final.rds"))
-saveRDS(results, here("R", "results.rds"))
+# own file names, so the linear model's m_final.rds / results.rds are not overwritten
+saveRDS(m_final, here("R", "m_final_glm.rds"))
+saveRDS(results, here("R", "results_glm.rds"))
