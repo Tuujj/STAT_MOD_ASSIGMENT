@@ -45,10 +45,7 @@ round(cbind(crude = coef(m_crude)[2:5], adjusted = coef(m_main)[2:5]), 2)
 
 # Interaction model
 # same final interaction as the linear model (02_model_training.R):
-# visit * married (yes/no, 4 interaction terms); married + single = the 3 marital groups
-# (widowed = reference, set in 01_data_split.R, so no relevel needed here)
-# NOTE: all 4 married residents without visits are below the median -> separation,
-#       the married and visit:married coefficients are not estimable (SE ~ 439)
+# visit * married (yes/no, 4 interaction terms); 
 m_int <- glm(Demqol_staff ~ visit * married + single + agecat + npi_symptoms_0 + chc_04,
             data = train_bin, family=binomial)
 anova(m_main, m_int, test = "Chisq")
