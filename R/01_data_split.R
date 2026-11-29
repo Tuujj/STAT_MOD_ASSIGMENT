@@ -7,7 +7,12 @@ data$visit <- factor(data$visit, levels = c(0, 1, 2, 3, 4), labels = c("none", "
 
 data$agecat <- factor(data$agecat, levels = c(0, 1, 2, 3, 4), labels = c("<75", "75-79", "80-84", "85-89", "90+"))
 
-data$marital3cat <- factor(data$marital3cat, levels = c(0, 1, 2), labels = c("married", "single/sep/div", "widowed"))
+# widowed first = reference category (largest group); codes: 2 = widowed, 0 = married, 1 = single/sep/div
+data$marital3cat <- factor(data$marital3cat, levels = c(2, 0, 1), labels = c("widowed", "married", "single/sep/div"))
+
+# 0/1 dummies for marital status, used in the interaction model (widowed = both 0)
+data$married <- as.numeric(data$marital3cat == "married")
+data$single  <- as.numeric(data$marital3cat == "single/sep/div")
 
 data$chc_04 <- factor(data$chc_04, levels = c(0, 1), labels = c("no", "yes"))
 
@@ -28,6 +33,6 @@ test  <- data[-train_rows, ]
 nrow(train); nrow(test)
 length(intersect(train$r_id, test$r_id))  
 
-# Note: We didn't remove Incomplete data isn't removed yet and all columns are still included
+# Note: incomplete cases are not removed yet (done in 02_model_training.R); all columns are still included
 saveRDS(train, here("R", "train.rds"))
 saveRDS(test,  here("R", "test.rds"))

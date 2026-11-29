@@ -3,9 +3,9 @@ library(lmtest)
 library(sandwich)
 library(here)
 
-# complete case analysis as agreed in the protocol: drop residents with any missing value => i do it here but maube cleaner in the data split sript?
+# complete case analysis as agreed in the protocol: drop residents with any missing value, done here because you can change vars easily
 train <- readRDS(here("R", "train.rds"))
-
+nrow(train)
 
 
 # Complete cases
@@ -13,7 +13,7 @@ train <- readRDS(here("R", "train.rds"))
 vars <- c("Demqol_staff", "visit", "agecat", "marital3cat",
           "npi_symptoms_0", "chc_04")
 train_cc <- train[complete.cases(train[, vars]), ]
-
+nrow(train_cc)
 
 
 # Crude model
@@ -39,22 +39,46 @@ summary(m_main)
 confint(m_main)
 drop1(m_main, test = "F")
 
+
+
 # crude vs adjusted: each column is the effect of a visit group vs "no visits",
 # once raw and once holding the other covariates constant.
 # if the numbers differ, the groups were not comparable to begin with => confounding
 round(cbind(crude = coef(m_crude)[2:5], adjusted = coef(m_main)[2:5]), 2)
 
+#confounder check
+# add the covariates one at a time to the crude model
+round(cbind(
+  crude     = coef(m_crude)[2:5],
+  plus_age  = coef(lm(Demqol_staff ~ visit + agecat,         data = train_cc))[2:5],
+  plus_mar  = coef(lm(Demqol_staff ~ visit + marital3cat,    data = train_cc))[2:5],
+  plus_npi  = coef(lm(Demqol_staff ~ visit + npi_symptoms_0, data = train_cc))[2:5],
+  plus_spec = coef(lm(Demqol_staff ~ visit + chc_04,         data = train_cc))[2:5]
+), 2)
+
+# 3 marital groups vs married yes/no as main effect:
+# collapsing loses most of the confounding correction (single vs widowed matters),
+# so the main effect keeps 3 groups
+m_mar2 <- lm(Demqol_staff ~ visit + married + agecat + npi_symptoms_0 + chc_04,
+             data = train_cc)
+round(cbind(crude          = coef(m_crude)[2:5],
+            three_groups   = coef(m_main)[2:5],
+            married_yes_no = coef(m_mar2)[2:5]), 2)
 
 
 
 # Interaction model
-# widowed = largest group -> reference level (only 4 married residents have no visits)
-# refit main model with the new reference
-# interaction: visit * marital3cat (= mains + 8 interaction terms)
-train_cc$marital3cat <- relevel(train_cc$marital3cat, ref = "widowed")
-m_main <- update(m_main, data = train_cc)
+# First attempt: visit * marital3cat (3 groups, 8 interaction terms)
+m_int3 <- lm(Demqol_staff ~ visit * marital3cat + agecat + npi_symptoms_0 + chc_04,
+             data = train_cc)
+anova(m_main, m_int3)
 
-m_int <- lm(Demqol_staff ~ visit * marital3cat + agecat + npi_symptoms_0 + chc_04,
+# Final interaction: visit * married (yes/no, 4 interaction terms)
+# question: do visits act differently when the visitor can be a partner?
+# for that only partner vs no partner matters, so single + widowed together.
+# married + single together = the 3 marital groups (widowed = both 0),
+# so the main effect still has 3 groups and the confounding correction stays.
+m_int <- lm(Demqol_staff ~ visit * married + single + agecat + npi_symptoms_0 + chc_04,
             data = train_cc)
 anova(m_main, m_int)
 
