@@ -2,6 +2,7 @@
 library(lmtest)
 library(sandwich)
 library(here)
+library(car)       # vif(); install once with install.packages("car")
 
 # complete case analysis as agreed in the protocol: drop residents with any missing value, done here because you can change vars easily
 train <- readRDS(here("R", "train.rds"))
@@ -121,13 +122,27 @@ bptest(m_final)
 # BP p < 0.05 => robust SEs needed, betas unchanged.
 # Residents are also nested in care homes (center_id), so they are not independent.
 # Cluster-robust SEs (by care home) handle both unequal variance and clustering.
-coeftest(m_final, vcov = vcovCL(m_final, cluster = ~ center_id))
+V_cl <- vcovCL(m_final, cluster = ~ center_id)
+coeftest(m_final, vcov = V_cl)
+coefci(m_final, vcov = V_cl)   # 95% CI with the cluster-robust SEs
+
+# how strong is the clustering? intra-class correlation (ICC) of the residuals:
+# share of the leftover variation that lies between care homes (one-way ANOVA estimator)
+a_icc <- anova(lm(resid(m_final) ~ factor(train_cc$center_id)))
+k_icc <- mean(table(train_cc$center_id))                 # average residents per home
+icc <- (a_icc[1, 3] - a_icc[2, 3]) / (a_icc[1, 3] + (k_icc - 1) * a_icc[2, 3])
+c(ICC = icc, homes = length(unique(train_cc$center_id)), avg_per_home = k_icc)
 
 # normality: points close to the line
 qqnorm(rs); qqline(rs, lty = 2)
 
 # linearity of npi_symptoms_0, the only numeric covariate
 termplot(m_final, partial.resid = TRUE, terms = "npi_symptoms_0")
+
+# multicollinearity: (generalized) VIF on the main-effects model.
+# for factors use GVIF^(1/(2*Df)), comparable to sqrt(VIF); > sqrt(5) ~ 2.2 is a concern.
+# not on m_final: an interaction is correlated with its own main effects by construction
+vif(m_main)
 
 # Outliers and influential points
 # outlier = big residual, leverage = unusual covariates, influential = both
@@ -151,6 +166,21 @@ i_max <- which.max(cd)
 m_no <- update(m_final, data = train_cc[-i_max, ])
 round(cbind(all = coef(m_final)[2:5], drop_one = coef(m_no)[2:5]), 2)
 
+# DFBETAS: how much one resident shifts each coefficient (in SE units), cut-off 2/sqrt(n).
+# we look at the coefficients of interest: the visit effects and the interaction
+dfb <- dfbetas(m_final)
+key <- c(grep("^visit", colnames(dfb), value = TRUE))
+cut_dfb <- 2 / sqrt(nobs(m_final))
+cut_dfb
+colSums(abs(dfb[, key]) > cut_dfb)        # number of flagged residents per coefficient
+round(apply(abs(dfb[, key]), 2, max), 2)  # largest shift per coefficient
+
+# refit without all residents flagged on any key coefficient; do the conclusions change?
+flag_dfb <- rowSums(abs(dfb[, key]) > cut_dfb) > 0
+sum(flag_dfb)
+m_no_dfb <- update(m_final, data = train_cc[!flag_dfb, ])
+round(cbind(all = coef(m_final)[key], without_flagged = coef(m_no_dfb)[key]), 2)
+
 
 # Test data
 # Hold-out set (20%): same cleaning and same model
@@ -170,11 +200,16 @@ c(RMSE = sqrt(mean((test_cc$Demqol_staff - pred)^2)),
 
 # Results
 s <- summary(m_final)
+ct_cl <- coeftest(m_final, vcov = V_cl)
 results <- list(
-  model = m_final,
-  coefs = cbind(s$coefficients, confint(m_final)),   # beta, SE, t, p, 95% CI
-  fit   = c(n = nobs(m_final), R2 = s$r.squared, adjR2 = s$adj.r.squared,
-            sigma = s$sigma, s$fstatistic)
+  model    = m_final,
+  coefs    = cbind(s$coefficients, confint(m_final)),          # model-based: beta, SE, t, p, 95% CI
+  coefs_cl = cbind(ct_cl[, 1:4], coefci(m_final, vcov = V_cl)), # cluster-robust (use these in the report)
+  fit      = c(n = nobs(m_final), R2 = s$r.squared, adjR2 = s$adj.r.squared,
+               sigma = s$sigma, s$fstatistic, ICC = icc),
+  test     = c(n = nrow(test_cc),
+               RMSE = sqrt(mean((test_cc$Demqol_staff - pred)^2)),
+               R2_test = cor(test_cc$Demqol_staff, pred)^2)
 )
 
 saveRDS(m_final, here("R", "m_final.rds"))
