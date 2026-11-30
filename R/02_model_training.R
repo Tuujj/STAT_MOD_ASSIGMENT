@@ -73,13 +73,24 @@ m_int3 <- lm(Demqol_staff ~ visit * marital3cat + agecat + npi_symptoms_0 + chc_
              data = train_cc)
 anova(m_main, m_int3)
 
-# Final interaction: visit * married (yes/no, 4 interaction terms)
+# Previous version: visit * married (4 interaction terms), dropped because of a tiny cell.
+# Only 4 residents in train_cc are married with no visits. That cell alone fixes the
+# 'married' main effect, and every visit:married term is compared against it, so all
+# 4 interaction terms just mirrored those 4 people (married = -9.6, interactions = +9 to +12,
+# leverage ~0.26, all signs flipped in the test set). Protocol: cells < 6 obs are collapsed.
+#
+# Final interaction: visit_num x married (1 interaction term)
 # question: do visits act differently when the visitor can be a partner?
-# for that only partner vs no partner matters, so single + widowed together.
-# married + single together = the 3 marital groups (widowed = both 0),
-# so the main effect still has 3 groups and the confounding correction stays.
-m_int <- lm(Demqol_staff ~ visit * married + single + agecat + npi_symptoms_0 + chc_04,
-            data = train_cc)
+# - main effects: visit stays categorical (5 groups) and marital3cat keeps all 3 groups,
+#   so the confounding correction from the main-effects model stays the same.
+# - interaction: only partner vs no partner matters here, so married (1) vs
+#   widowed + single together (0), using visits as a score 0-4.
+# - visit_num:married = extra change in DEMQOL per step up in visit category for
+#   married residents, compared with non-married residents. 
+# Assumes this difference grows evenly per visit category.
+train_cc$visit_num <- as.numeric(train_cc$visit) - 1   # none=0, <=4.5=1, ..., >=13.5=4
+m_int <- lm(Demqol_staff ~ visit + marital3cat + visit_num:married +
+              agecat + npi_symptoms_0 + chc_04, data = train_cc)
 anova(m_main, m_int)
 
 
@@ -95,7 +106,8 @@ confint(m_final)
 
 
 # Assumption checks
-# independence: one row per resident, cross-sectional => assumed
+# independence: one row per resident, but residents are nested in care homes
+# => not fully independent, handled with cluster-robust SEs below
 
 # residuals vs fitted: scatter around 0 good, funnel or curve bad
 rs <- rstudent(m_final)
@@ -106,8 +118,10 @@ abline(h = 0, lty = 2)
 # H0: constant variance
 bptest(m_final)
 
-# BP p < 0.05 => report the robust (HC1) SEs instead, betas unchanged
-coeftest(m_final, vcov = vcovHC(m_final, type = "HC1"))
+# BP p < 0.05 => robust SEs needed, betas unchanged.
+# Residents are also nested in care homes (center_id), so they are not independent.
+# Cluster-robust SEs (by care home) handle both unequal variance and clustering.
+coeftest(m_final, vcov = vcovCL(m_final, cluster = ~ center_id))
 
 # normality: points close to the line
 qqnorm(rs); qqline(rs, lty = 2)
@@ -143,6 +157,7 @@ round(cbind(all = coef(m_final)[2:5], drop_one = coef(m_no)[2:5]), 2)
 test <- readRDS(here("R", "test.rds"))
 test_cc <- test[complete.cases(test[, vars]), ]
 test_cc$marital3cat <- relevel(test_cc$marital3cat, ref = "widowed")
+test_cc$visit_num <- as.numeric(test_cc$visit) - 1   # same visit score as in train_cc
 
 m_test <- update(m_final, data = test_cc)
 round(cbind(train = coef(m_final), test = coef(m_test)), 2)
