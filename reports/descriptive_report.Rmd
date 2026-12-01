@@ -43,7 +43,7 @@ pd_copy$agecat <- as.factor(pd_clean$agecat)
 pd_copy$visit <- as.factor(pd_clean$visit)
 ```
 
-We conducted listwise deletion on missing data. The variable with the most number of missing observations is the outcome variable (NA=471). After removing missing observations from the outcome variable and accounting for all the covariates, a further 27.8% decrease in the sample size is observed, making the reduction in total sample size around 48% (772/1486). Below you can find descriptive statistics on the variables of interest as well as appropriate graphs that show their respective distributions.
+We conducted listwise deletion on missing data. The variable with the most number of missing observations is the outcome variable (NA=471). After removing missing observations from the outcome variable and accounting for all the covariates, a further 23.9% decrease in the sample size is observed, making the reduction in total sample size around 48% (772/1486). It is difficult to infer for the real cause of such missing variables, but it is possible that death played a factor on this considering the fact that the original dataset is longitudinal in nature. Table 1 shows basic measures of central tendency and dispersion. 
 
 ```{=latex} 
 \begin{table}[!htbp] 
@@ -71,7 +71,31 @@ We conducted listwise deletion on missing data. The variable with the most numbe
 \end{table}
 ```
 
-It can be seen that skewness is present in the variables quality of life and neuropsychiatric symptoms, with the former having a skewness of -1.14 and the latter a skewness of 0.62. A Q-Q plot further confirms the former (see appendix). The categorical variable marital status also has uneven observations, with 55% of observations being from the widowed category.
+A look at the graphs (see appendix B) showsthat skewness is present in the variables quality of life and neuropsychiatric symptoms. Upon further confirmation, the former having a skewness of -1.14 and the latter a skewness of 0.62. A Q-Q plot further confirms the former (see appendix C). Upon further checking, using a standard outlier calculation, there are 38 values which can be considered as outliers in the outcome variable (see appendix D).The categorical variable marital status also has uneven observations, with 55% of observations being from the widowed category.  
+
+We also examined bivariate associations using boxplots and a scatterplot (see appendix F). It can be seen that while there are variations on the median and interquartile ranges, nothing substantial is of note. Again, though, the outliers on the lower end are pronounced.
+
+From further checks, it can be seen on the cross-tabulation of the variables marriage category and number of visits -- variables which will later be used in the interaction term -- that there are only 4 observations on the joint frequency of no visits (none) and those who are married. This is a reason why we decided to recode it as numeric as it will have implications on the analysis. More details will be discussed on the analysis.
+
+Looking broadly at the study design, one limitation can be seen with the way it was designed is that
+they clustered in care homes. With that, the staff members may give more or less the same answers. Fundamentally, this violates the independence assumption in regression analysis.
+
+
+
+## Appendix
+
+Appendix A: summary statistics calculations
+
+```{r, echo = TRUE, results = 'hide'}
+summary(pd_clean)
+summary(pd_copy)
+sapply(pd_clean[, c("Demqol_staff", "npi_symptoms_0")],
+            sd)
+skewness(pd_clean$Demqol_staff)
+skewness(pd_clean$npi_symptoms_0)
+```
+
+Appendix B: Histograms and Bar Plots of the Variables
 
 ```{r}
 p1 <- ggplot(pd_copy, mapping = aes(x = Demqol_staff)) +
@@ -120,21 +144,7 @@ p6 <- ggplot(pd_copy, mapping = aes(x = chc_04)) +
 (p1 | p2 | p3) / (p4 | p5 | p6)
 ```
 
-
-## Appendix
-
-Appendix A: summary statistics calculations
-
-```{r, echo = TRUE, results = 'hide'}
-summary(pd_clean)
-summary(pd_copy)
-sapply(pd_clean[, c("Demqol_staff", "npi_symptoms_0")],
-            sd)
-skewness(pd_clean$Demqol_staff)
-skewness(pd_clean$npi_symptoms_0)
-```
-
-Appendix B: Q-Q Plot of the Outcome Variable
+Appendix C: Q-Q Plot of the Outcome Variable
 
 ```{r}
 qqnorm(pd_clean$Demqol_staff, pch = 1, frame = FALSE)
@@ -142,9 +152,41 @@ qqline(pd_clean$Demqol_staff, col = "#3a86d4", lwd = 2)
 
 ```
 
-Appendix C: Correlation Tests on Predictors
+Appendix D: Outlier Calculation
+
+```{r, echo = TRUE, results = 'hide'}
+quantile(pd_clean$Demqol_staff)
+IQR <-13
+lower <- 98 - 1.5*IQR
+upper <- 111 + 1.5*IQR
+pd_clean[pd_clean$Demqol_staff >= 130.5, ]
+pd_clean[pd_clean$Demqol_staff <= 78.5, ]
+```
+
+Appendix E: Correlation Tests on Predictors
 ```{r, echo = TRUE, results = 'hide'}
 correlation_test <-rcorr(as.matrix(pd_clean[, -1]), type = "spearman")
 correlation_test
+```
+
+Appendix F: Bivariate Plots involving the Outcome variable and Each Predictor
+
+```{r}
+b1 <- ggplot(pd_copy, aes(x = visit, y = Demqol_staff)) +
+       geom_boxplot() + labs(x = "Carer Visits", y = "Dementia Patients' QOL")
+
+b2 <- ggplot(pd_copy, aes(x = agecat, y = Demqol_staff)) +
+         geom_boxplot() + labs(x = "Age category", y = "Dementia Patients' QOL")
+
+b3 <- ggplot(pd_copy, aes(x = marital3cat, y = Demqol_staff)) +
+          geom_boxplot() + labs(x = "Marital Status", y = "Dementia Patients' QOL")
+
+b4 <- ggplot(pd_copy, aes(x = npi_symptoms_0, y = Demqol_staff)) +
+          geom_point() + labs(x = "Neuropsychiatric Symptoms", y = "Dementia Patients' QOL")
+
+b5 <- ggplot(pd_copy, aes(x = chc_04, y = Demqol_staff)) +
+          geom_boxplot()  + labs(x = "Dementia Specialist (Y/N)", y = "Dementia Patients' QOL")
+          
+(b1 | b2 | b3) / ( b4 | b5)
 ```
 
