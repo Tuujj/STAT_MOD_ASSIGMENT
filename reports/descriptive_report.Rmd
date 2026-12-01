@@ -71,11 +71,11 @@ We conducted listwise deletion on missing data. The variable with the most numbe
 \end{table}
 ```
 
-A look at the graphs (see appendix B) showsthat skewness is present in the variables quality of life and neuropsychiatric symptoms. Upon further confirmation, the former having a skewness of -1.14 and the latter a skewness of 0.62. A Q-Q plot further confirms the former (see appendix C). Upon further checking, using a standard outlier calculation, there are 38 values which can be considered as outliers in the outcome variable (see appendix D).The categorical variable marital status also has uneven observations, with 55% of observations being from the widowed category.  
+A look at the graphs (see appendix B) shows that skewness is present in the variables quality of life and neuropsychiatric symptoms. Upon further confirmation, the former has a skewness of -1.14 while the latter a skewness of 0.62. A Q-Q plot further confirms the former (see appendix C). Upon further checking, using a standard outlier calculation, there are 38 values which can be considered as outliers in the outcome variable (see appendix D).The categorical variable marital status also has uneven observations, with 55% of observations being from the widowed category.  
 
 We also examined bivariate associations using boxplots and a scatterplot (see appendix F). It can be seen that while there are variations on the median and interquartile ranges, nothing substantial is of note. Again, though, the outliers on the lower end are pronounced.
 
-From further checks, it can be seen on the cross-tabulation of the variables marriage category and number of visits -- variables which will later be used in the interaction term -- that there are only 4 observations on the joint frequency of no visits (none) and those who are married. This is a reason why we decided to recode it as numeric as it will have implications on the analysis. More details will be discussed on the analysis.
+From further checks, it can be seen on the cross-tabulation of the variables marriage category and number of visits -- variables which will later be used in the interaction term -- that there are only 4 observations on the joint frequency of no visits and those who are married. This is the reason why we decided to recode visits as numeric as it will have implications on the analysis. More details will be discussed later.
 
 Looking broadly at the study design, one limitation can be seen with the way it was designed is that
 they clustered in care homes. With that, the staff members may give more or less the same answers. Fundamentally, this violates the independence assumption in regression analysis.
