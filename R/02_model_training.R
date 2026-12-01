@@ -2,7 +2,7 @@
 library(lmtest)
 library(sandwich)
 library(here)
-library(car)       # vif(); install once with install.packages("car")
+library(car)       
 
 # complete case analysis as agreed in the protocol: drop residents with any missing value, done here because you can change vars easily
 train <- readRDS(here("R", "train.rds"))
@@ -82,8 +82,7 @@ anova(m_main, m_int3)
 #
 # Final interaction: visit_num x married (1 interaction term)
 # question: do visits act differently when the visitor can be a partner?
-# - main effects: visit stays categorical (5 groups) and marital3cat keeps all 3 groups,
-#   so the confounding correction from the main-effects model stays the same.
+# - main effects: visit stays categorical (5 groups) and marital3cat keeps all 3 groups
 # - interaction: only partner vs no partner matters here, so married (1) vs
 #   widowed + single together (0), using visits as a score 0-4.
 # - visit_num:married = extra change in DEMQOL per step up in visit category for
@@ -127,7 +126,7 @@ coeftest(m_final, vcov = V_cl)
 coefci(m_final, vcov = V_cl)   # 95% CI with the cluster-robust SEs
 
 # how strong is the clustering? intra-class correlation (ICC) of the residuals:
-# share of the leftover variation that lies between care homes (one-way ANOVA estimator)
+# share of the leftover variation that lies between care homes 
 a_icc <- anova(lm(resid(m_final) ~ factor(train_cc$center_id)))
 k_icc <- mean(table(train_cc$center_id))                 # average residents per home
 icc <- (a_icc[1, 3] - a_icc[2, 3]) / (a_icc[1, 3] + (k_icc - 1) * a_icc[2, 3])
@@ -140,7 +139,6 @@ qqnorm(rs); qqline(rs, lty = 2)
 termplot(m_final, partial.resid = TRUE, terms = "npi_symptoms_0")
 
 # multicollinearity: (generalized) VIF on the main-effects model.
-# for factors use GVIF^(1/(2*Df)), comparable to sqrt(VIF); > sqrt(5) ~ 2.2 is a concern.
 # not on m_final: an interaction is correlated with its own main effects by construction
 vif(m_main)
 
@@ -166,8 +164,8 @@ i_max <- which.max(cd)
 m_no <- update(m_final, data = train_cc[-i_max, ])
 round(cbind(all = coef(m_final)[2:5], drop_one = coef(m_no)[2:5]), 2)
 
-# DFBETAS: how much one resident shifts each coefficient (in SE units), cut-off 2/sqrt(n).
-# we look at the coefficients of interest: the visit effects and the interaction
+# DFBETAS: how much one resident shifts each coefficient
+# coefficients of interest: the visit effects and the interaction
 dfb <- dfbetas(m_final)
 key <- c(grep("^visit", colnames(dfb), value = TRUE))
 cut_dfb <- 2 / sqrt(nobs(m_final))
@@ -175,7 +173,7 @@ cut_dfb
 colSums(abs(dfb[, key]) > cut_dfb)        # number of flagged residents per coefficient
 round(apply(abs(dfb[, key]), 2, max), 2)  # largest shift per coefficient
 
-# refit without all residents flagged on any key coefficient; do the conclusions change?
+# refit without all residents flagged on any key coefficient
 flag_dfb <- rowSums(abs(dfb[, key]) > cut_dfb) > 0
 sum(flag_dfb)
 m_no_dfb <- update(m_final, data = train_cc[!flag_dfb, ])
