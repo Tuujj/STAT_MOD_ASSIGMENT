@@ -62,7 +62,7 @@ ggplot(pd_select, aes(x = marital3cat)) +
            fill = "steelblue") +
   labs(x = "Visit", y = "Proportion")
 
-## Care house
+## Dementia specialist
 summary(pd_select$chc_04)
 ggplot(pd_select, aes(x = chc_04)) +
   geom_bar(aes(y = after_stat(prop), group = 1),
@@ -75,7 +75,6 @@ nrow(pd_cc)
 
 sum(duplicated(pd_cc))
 pd_dup <- pd_cc[duplicated(pd_cc), ]
-
 
 # Univariate analysis of complete case data - continuous
 ## Demqol
@@ -90,6 +89,7 @@ boxplot(pd_cc$Demqol_staff)
 skewness(pd_cc$Demqol_staff)
 
 var_demqol <- var(pd_cc$Demqol_staff)
+sqrt(var_demqol)
 
 q1_demqol <- quantile(pd_cc$Demqol_staff, 0.25)
 iqr_demqol <- IQR(pd_cc$Demqol_staff)
@@ -107,6 +107,7 @@ boxplot(pd_cc$npi_symptoms_0)
 skewness(pd_cc$npi_symptoms_0)
 
 var_npi <- var(pd_cc$npi_symptoms_0)
+sqrt(var_npi)
 
 q3_npi <- quantile(pd_cc$npi_symptoms_0, 0.75)
 iqr_npi <- IQR(pd_cc$npi_symptoms_0)
@@ -120,12 +121,18 @@ ggplot(pd_cc, aes(x = visit)) +
            fill = "steelblue") +
   labs(x = "Visit", y = "Proportion")
 
+p <- prop.table(table(pd_cc$visit))
+p[which.max(p)] 
+
 ## Age category
 summary(pd_cc$agecat)
 ggplot(pd_cc, aes(x = agecat)) +
   geom_bar(aes(y = after_stat(prop), group = 1),
            fill = "steelblue") +
   labs(x = "Visit", y = "Proportion")
+
+p <- prop.table(table(pd_cc$agecat))
+p[which.max(p)] 
 
 ## Marital status
 summary(pd_cc$marital3cat)
@@ -134,12 +141,18 @@ ggplot(pd_cc, aes(x = marital3cat)) +
            fill = "steelblue") +
   labs(x = "Visit", y = "Proportion")
 
-## Care house
+p <- prop.table(table(pd_cc$marital3cat))
+p[which.max(p)] 
+
+## Dementia specialist
 summary(pd_cc$chc_04)
 ggplot(pd_cc, aes(x = chc_04)) +
   geom_bar(aes(y = after_stat(prop), group = 1),
            fill = "steelblue") +
   labs(x = "Visit", y = "Proportion")
+
+p <- prop.table(table(pd_cc$chc_04))
+p[which.max(p)] 
 
 # Raw vs complete cases
 
@@ -284,7 +297,7 @@ correlation_test
 
 # bivariate plots - outcome variable vs predictor
 b1 <- ggplot(pd_cc, aes(x = visit, y = Demqol_staff)) +
-  geom_boxplot() + labs(x = "Carer Visits", y = "Dementia Patients' QOL")
+  geom_boxplot() + labs(x = "Family carer Visits", y = "Dementia Patients' QOL")
 
 b2 <- ggplot(pd_cc, aes(x = agecat, y = Demqol_staff)) +
   geom_boxplot() + labs(x = "Age category", y = "Dementia Patients' QOL")
