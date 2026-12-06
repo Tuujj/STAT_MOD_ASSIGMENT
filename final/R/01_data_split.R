@@ -39,5 +39,5 @@ nrow(train); nrow(test)
 length(intersect(train$r_id, test$r_id))  
 
 # Note: incomplete cases are not removed yet (done in 02_model_training.R); all columns are still included
-saveRDS(train, here("R", "train.rds"))
-saveRDS(test,  here("R", "test.rds"))
+saveRDS(train, here("data", "train.rds"))
+saveRDS(test,  here("data", "test.rds"))
