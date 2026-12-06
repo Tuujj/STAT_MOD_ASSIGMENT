@@ -11,7 +11,7 @@ library(car)
 # Data: complete cases on outcome and covariates (protocol)
 vars <- c("Demqol_staff", "visit", "agecat", "marital3cat",
           "npi_symptoms_0", "chc_04")
-train <- readRDS(here("R", "train.rds"))
+train <- readRDS(here("data", "train.rds"))
 train_cc <- train[complete.cases(train[, vars]), ]
 
 
@@ -134,7 +134,7 @@ round(cbind(all = coef(m_final), without_cook = coef(m_no_cook),
 
 # Hold-out set (20% from 01_data_split.R), same cleaning.
 # Assignment: compare the coefficients and their SEs with the training fit.
-test <- readRDS(here("R", "test.rds"))
+test <- readRDS(here("data", "test.rds"))
 test_cc <- test[complete.cases(test[, vars]), ]
 test_cc$visit_num <- as.numeric(test_cc$visit) - 1
 m_test <- update(m_final, data = test_cc)
