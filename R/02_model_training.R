@@ -1,214 +1,159 @@
-# Setup
 library(lmtest)
 library(sandwich)
 library(here)
-library(car)       
+library(car)
 
-# complete case analysis as agreed in the protocol: drop residents with any missing value, done here because you can change vars easily
-train <- readRDS(here("R", "train.rds"))
-nrow(train)
-
-
-# Complete cases
-# outcome + the 5 covariates from our protocol
+# Data: complete cases on outcome and covariates (protocol)
 vars <- c("Demqol_staff", "visit", "agecat", "marital3cat",
           "npi_symptoms_0", "chc_04")
+train <- readRDS(here("R", "train.rds"))
 train_cc <- train[complete.cases(train[, vars]), ]
-nrow(train_cc)
 
 
-# Crude model
-# first look at the data: QOL per visit group
-boxplot(Demqol_staff ~ visit, data = train_cc,
-        xlab = "Family carer visits per month",
-        ylab = "Staff DEMQOL at 8 months")
 
-#simple regression with only visits (protocol: simple model, 1 covariate)
-#summary + confint give the beta, 95% CI and p-value we need in the report
+# Crude model: visits only
 m_crude <- lm(Demqol_staff ~ visit, data = train_cc)
 summary(m_crude)
 confint(m_crude)
 
-
-
-# Main-effects model
-# multivariable model with all 5 covariates
-# drop1 does an F-test per covariate
+# Main-effects model: all 5 covariates, F-test per covariate
 m_main <- lm(Demqol_staff ~ visit + agecat + marital3cat + npi_symptoms_0 + chc_04,
              data = train_cc)
 summary(m_main)
 confint(m_main)
 drop1(m_main, test = "F")
 
+# Confounding: visit effects when each covariate is added on its own.
+# If they move away from crude, the visit groups were not comparable.
+covs <- c("agecat", "marital3cat", "npi_symptoms_0", "chc_04")
+round(cbind(crude = coef(m_crude)[2:5],
+            sapply(covs, \(v) coef(lm(reformulate(c("visit", v), "Demqol_staff"),
+                                      data = train_cc))[2:5]),
+            adjusted = coef(m_main)[2:5]), 2)
 
+# % of each visit group per marital status (why marital status confounds)
+round(100 * prop.table(table(train_cc$visit, train_cc$marital3cat), 1))
 
-# crude vs adjusted: each column is the effect of a visit group vs "no visits",
-# once raw and once holding the other covariates constant.
-# if the numbers differ, the groups were not comparable to begin with => confounding
-round(cbind(crude = coef(m_crude)[2:5], adjusted = coef(m_main)[2:5]), 2)
+# married yes/no instead of 3 groups loses most of the correction
+# (single vs widowed matters), so the main effect keeps 3 groups
+m_mar2 <- update(m_main, . ~ . - marital3cat + married)
+round(cbind(three_groups = coef(m_main)[2:5], married_yes_no = coef(m_mar2)[2:5]), 2)
 
-#confounder check
-# add the covariates one at a time to the crude model
-round(cbind(
-  crude     = coef(m_crude)[2:5],
-  plus_age  = coef(lm(Demqol_staff ~ visit + agecat,         data = train_cc))[2:5],
-  plus_mar  = coef(lm(Demqol_staff ~ visit + marital3cat,    data = train_cc))[2:5],
-  plus_npi  = coef(lm(Demqol_staff ~ visit + npi_symptoms_0, data = train_cc))[2:5],
-  plus_spec = coef(lm(Demqol_staff ~ visit + chc_04,         data = train_cc))[2:5]
-), 2)
-
-# 3 marital groups vs married yes/no as main effect:
-# collapsing loses most of the confounding correction (single vs widowed matters),
-# so the main effect keeps 3 groups
-m_mar2 <- lm(Demqol_staff ~ visit + married + agecat + npi_symptoms_0 + chc_04,
-             data = train_cc)
-round(cbind(crude          = coef(m_crude)[2:5],
-            three_groups   = coef(m_main)[2:5],
-            married_yes_no = coef(m_mar2)[2:5]), 2)
-
-
-
-# Interaction model
-# First attempt: visit * marital3cat (3 groups, 8 interaction terms)
+# Interaction
+# Planned: visit * marital3cat (8 terms)
 m_int3 <- lm(Demqol_staff ~ visit * marital3cat + agecat + npi_symptoms_0 + chc_04,
              data = train_cc)
 anova(m_main, m_int3)
 
-# Previous version: visit * married (4 interaction terms), dropped because of a tiny cell.
-# Only 4 residents in train_cc are married with no visits. That cell alone fixes the
-# 'married' main effect, and every visit:married term is compared against it, so all
-# 4 interaction terms just mirrored those 4 people (married = -9.6, interactions = +9 to +12,
-# leverage ~0.26, all signs flipped in the test set). Protocol: cells < 6 obs are collapsed.
-#
-# Final interaction: visit_num x married (1 interaction term)
-# question: do visits act differently when the visitor can be a partner?
-# - main effects: visit stays categorical (5 groups) and marital3cat keeps all 3 groups
-# - interaction: only partner vs no partner matters here, so married (1) vs
-#   widowed + single together (0), using visits as a score 0-4.
-# - visit_num:married = extra change in DEMQOL per step up in visit category for
-#   married residents, compared with non-married residents. 
-# Assumes this difference grows evenly per visit category.
-train_cc$visit_num <- as.numeric(train_cc$visit) - 1   # none=0, <=4.5=1, ..., >=13.5=4
+# Rejected: it rests on a cell of 4 married residents with no visits
+# (protocol collapses cells < 6). visit * married had the same problem: those
+# 4 drove it (married -9.6, interactions +9 to +12, leverage ~0.26).
+# Final: one term, visit_num (0-4 visit score) x married. It is the extra
+# DEMQOL change per visit step for married residents.
+train_cc$visit_num <- as.numeric(train_cc$visit) - 1
 m_int <- lm(Demqol_staff ~ visit + marital3cat + visit_num:married +
               agecat + npi_symptoms_0 + chc_04, data = train_cc)
 anova(m_main, m_int)
 
-
-
 # Final model
 m_final <- m_int
-summary(m_final)
+s <- summary(m_final)
+s
+s$sigma^2
 confint(m_final)
+# Model comparison (Table 4): leave one covariate out, AIC/BIC (= SBC)
+models <- c(list(crude = m_crude, main = m_main),
+            lapply(setNames(covs, paste0("without_", covs)),
+                   \(v) update(m_main, paste(". ~ . -", v))),
+            list(final = m_final))
+round(t(sapply(models, \(m) c(p = length(coef(m)), AIC = AIC(m), BIC = BIC(m),
+                              coef(m)[2:5]))), 2)
 
+# Residual variation: residual SD vs SD of the outcome, middle 95% of residuals
+c(sigma = s$sigma, sd_outcome = sd(train_cc$Demqol_staff))
+quantile(resid(m_final), c(0.025, 0.975))
 
-
-
-
-
-# Assumption checks
-# independence: one row per resident, but residents are nested in care homes
-# => not fully independent, handled with cluster-robust SEs below
-
-# residuals vs fitted: scatter around 0 good, funnel or curve bad
+# Assumptions
 rs <- rstudent(m_final)
-plot(fitted(m_final), rs,
-     xlab = "Fitted Demqol_staff", ylab = "Studentized residuals")
+plot(fitted(m_final), rs, xlab = "Fitted Demqol_staff", ylab = "Studentized residuals")
 abline(h = 0, lty = 2)
+qqnorm(rs); qqline(rs, lty = 2)
+termplot(m_final, partial.resid = TRUE, terms = "npi_symptoms_0")  # only numeric covariate
+vif(m_main)  # not m_final: an interaction correlates with its own main effects
 
-# H0: constant variance
+# Heteroscedasticity (BP p < 0.05) and residents nested in care homes:
+# cluster-robust SEs by center_id. Betas stay the same.
 bptest(m_final)
-
-# BP p < 0.05 => robust SEs needed, betas unchanged.
-# Residents are also nested in care homes (center_id), so they are not independent.
-# Cluster-robust SEs (by care home) handle both unequal variance and clustering.
 V_cl <- vcovCL(m_final, cluster = ~ center_id)
-coeftest(m_final, vcov = V_cl)
-coefci(m_final, vcov = V_cl)   # 95% CI with the cluster-robust SEs
+ct_cl <- coeftest(m_final, vcov = V_cl)
+ct_cl
+ci_cl <- coefci(m_final, vcov = V_cl)
+ci_cl
 
-# how strong is the clustering? intra-class correlation (ICC) of the residuals:
-# share of the leftover variation that lies between care homes 
+# Main hypothesis H0: all 4 visit coefficients = 0 (F-test, cluster-robust SEs)
+linearHypothesis(m_final, grep("^visit[<>]", names(coef(m_final)), value = TRUE),
+                 vcov. = V_cl, test = "F")
+# ICC: share of residual variance between care homes
 a_icc <- anova(lm(resid(m_final) ~ factor(train_cc$center_id)))
-k_icc <- mean(table(train_cc$center_id))                 # average residents per home
+k_icc <- mean(table(train_cc$center_id))
 icc <- (a_icc[1, 3] - a_icc[2, 3]) / (a_icc[1, 3] + (k_icc - 1) * a_icc[2, 3])
 c(ICC = icc, homes = length(unique(train_cc$center_id)), avg_per_home = k_icc)
 
-# normality: points close to the line
-qqnorm(rs); qqline(rs, lty = 2)
 
-# linearity of npi_symptoms_0, the only numeric covariate
-termplot(m_final, partial.resid = TRUE, terms = "npi_symptoms_0")
 
-# multicollinearity: (generalized) VIF on the main-effects model.
-# not on m_final: an interaction is correlated with its own main effects by construction
-vif(m_main)
-
-# Outliers and influential points
-# outlier = big residual, leverage = unusual covariates, influential = both
-
-# studentized residuals beyond +/- 3
+# Outliers and influence
 rs[abs(rs) > 3]
-
-# leverage, compare with 2 * average
 h <- hatvalues(m_final)
-2 * mean(h)
-sort(h, decreasing = TRUE)[1:5]
-
-# Cook's distance, compare with 1 (4/n is the strict version)
+c(cutoff = 2 * mean(h), sort(h, decreasing = TRUE)[1:5])
 cd <- cooks.distance(m_final)
 plot(cd, type = "h", ylab = "Cook's distance")
 round(sort(cd, decreasing = TRUE)[1:5], 3)
-sum(cd > 4 / nobs(m_final))
+sum(cd > 4 / nobs(m_final))  # protocol cutoff 4/n
+m_no <- update(m_final, data = train_cc[-which.max(cd), ])
+round(cbind(all = coef(m_final)[2:5], drop_worst = coef(m_no)[2:5]), 2)
 
-# do they matter? refit without the worst point and compare the visit effects
-i_max <- which.max(cd)
-m_no <- update(m_final, data = train_cc[-i_max, ])
-round(cbind(all = coef(m_final)[2:5], drop_one = coef(m_no)[2:5]), 2)
-
-# DFBETAS: how much one resident shifts each coefficient
-# coefficients of interest: the visit effects and the interaction
+# DFBETAS (> 2/sqrt(n), protocol) on visit and interaction terms; refit without everyone flagged
 dfb <- dfbetas(m_final)
-key <- c(grep("^visit", colnames(dfb), value = TRUE))
-cut_dfb <- 2 / sqrt(nobs(m_final))
-cut_dfb
-colSums(abs(dfb[, key]) > cut_dfb)        # number of flagged residents per coefficient
-round(apply(abs(dfb[, key]), 2, max), 2)  # largest shift per coefficient
-
-# refit without all residents flagged on any key coefficient
-flag_dfb <- rowSums(abs(dfb[, key]) > cut_dfb) > 0
-sum(flag_dfb)
-m_no_dfb <- update(m_final, data = train_cc[!flag_dfb, ])
+key <- grep("^visit", colnames(dfb), value = TRUE)
+flag <- abs(dfb[, key]) > 2 / sqrt(nobs(m_final))
+colSums(flag)
+m_no_dfb <- update(m_final, data = train_cc[rowSums(flag) == 0, ])
 round(cbind(all = coef(m_final)[key], without_flagged = coef(m_no_dfb)[key]), 2)
 
+sum(rowSums(flag) > 0)  # residents flagged on any key coefficient
 
-# Test data
-# Hold-out set (20%): same cleaning and same model
+# Sensitivity: refit without all residents with Cook's distance > 4/n
+m_no_cook <- update(m_final, data = train_cc[cd <= 4 / nobs(m_final), ])
+round(cbind(all = coef(m_final), without_cook = coef(m_no_cook),
+            without_dfbetas = coef(m_no_dfb)), 2)
+
+# Hold-out set (20% from 01_data_split.R), same cleaning.
+# Assignment: compare the coefficients and their SEs with the training fit.
 test <- readRDS(here("R", "test.rds"))
 test_cc <- test[complete.cases(test[, vars]), ]
-test_cc$marital3cat <- relevel(test_cc$marital3cat, ref = "widowed")
-test_cc$visit_num <- as.numeric(test_cc$visit) - 1   # same visit score as in train_cc
-
+test_cc$visit_num <- as.numeric(test_cc$visit) - 1
 m_test <- update(m_final, data = test_cc)
-round(cbind(train = coef(m_final), test = coef(m_test)), 2)
-round(cbind(train = summary(m_final)$coefficients[, 2],
-            test  = summary(m_test)$coefficients[, 2]), 2)
+V_cl_test <- vcovCL(m_test, cluster = ~ center_id)  # cluster-robust, as in training
+round(cbind(train = coef(m_final), se_train = sqrt(diag(V_cl)),
+            test = coef(m_test), se_test = sqrt(diag(V_cl_test))), 2)
+coeftest(m_test, vcov = V_cl_test)["visit_num:married", ]  # interaction in hold-out
 
 pred <- predict(m_final, newdata = test_cc)
-c(RMSE = sqrt(mean((test_cc$Demqol_staff - pred)^2)),
-  R2_test = cor(test_cc$Demqol_staff, pred)^2)
+test_fit <- c(n = nrow(test_cc),
+              RMSE = sqrt(mean((test_cc$Demqol_staff - pred)^2)),
+              MSE_train = s$sigma^2,
+              MSPR = mean((test_cc$Demqol_staff - pred)^2),
+              R2_test = cor(test_cc$Demqol_staff, pred)^2)
+test_fit
 
-# Results
-s <- summary(m_final)
-ct_cl <- coeftest(m_final, vcov = V_cl)
+# Results: coefs_cl = cluster-robust SEs (to report), coefs = model-based SEs
 results <- list(
   model    = m_final,
-  coefs    = cbind(s$coefficients, confint(m_final)),          # model-based: beta, SE, t, p, 95% CI
-  coefs_cl = cbind(ct_cl[, 1:4], coefci(m_final, vcov = V_cl)), # cluster-robust (use these in the report)
+  coefs    = cbind(s$coefficients, confint(m_final)),
+  coefs_cl = cbind(ct_cl[, 1:4], ci_cl),
   fit      = c(n = nobs(m_final), R2 = s$r.squared, adjR2 = s$adj.r.squared,
                sigma = s$sigma, s$fstatistic, ICC = icc),
-  test     = c(n = nrow(test_cc),
-               RMSE = sqrt(mean((test_cc$Demqol_staff - pred)^2)),
-               R2_test = cor(test_cc$Demqol_staff, pred)^2)
+  test     = test_fit
 )
-
 saveRDS(m_final, here("R", "m_final.rds"))
 saveRDS(results, here("R", "results.rds"))
