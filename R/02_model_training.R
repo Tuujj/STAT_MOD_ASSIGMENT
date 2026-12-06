@@ -54,6 +54,7 @@ anova(m_main, m_int)
 m_final <- m_int
 s <- summary(m_final)
 s
+s$sigma^2
 confint(m_final)
 
 # Assumptions
