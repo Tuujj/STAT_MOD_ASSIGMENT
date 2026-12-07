@@ -156,6 +156,12 @@ plot_fit <- function(fit, se_fit, title) {
          angle = 90, code = 3, length = 0.05, col = "red")
 }
 
+par(mfrow = c(1, 3))
+plot_fit(fit_A, se_fit_A, "Model A")
+plot_fit(fit_B, se_fit_B, "Model B")
+plot_fit(fit_C, se_fit_C, "Model C")
+
+
 # Question 3
 
 X_h1 <- matrix(c( 1, 3, 1, 3),
@@ -179,7 +185,3 @@ P_H1 <-c(Y_hat1 - tcritical *SE_pred1,
 #Because of the aforementioned, despite the intervals being wide, it seems more likely that the coverage will be 
 #lower than expected.
  
-par(mfrow = c(1, 3))
-plot_fit(fit_A, se_fit_A, "Model A")
-plot_fit(fit_B, se_fit_B, "Model B")
-plot_fit(fit_C, se_fit_C, "Model C")
