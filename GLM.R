@@ -1,5 +1,6 @@
 # Setup
 library(lmtest)
+library(car)   
 library(sandwich)
 library(here)
 library(data.table)
@@ -183,3 +184,47 @@ round(cbind(all = coef(m_final)[key], without_flagged = coef(m_no_dfb)[key]), 2)
 
 
 # TEST DATA
+# Hold-out set (20%): same cleaning and same model
+test <- readRDS(here("R", "test.rds"))
+test_cc <- test[complete.cases(test[, vars]), ]
+
+# Construct the data table with binary variable 
+test_bin <- data.table(test_cc)
+test_bin[, Demqol_staff := as.numeric(Demqol_staff >= med)] 
+test_bin$Demqol_staff
+
+# Making widowed the reference level
+test_cc$marital3cat <- relevel(test_cc$marital3cat, ref = "widowed")
+
+# Putting scores to the number of visits
+test_bin$visit_num <- as.numeric(test_bin$visit) - 1   # same visit score as in train_cc
+
+# Test
+m_test <- update(m_final, data = test_bin) # Refitting (now to the test data)
+# Coefficients (original vs on test data)
+round(cbind(train = coef(m_final), test = coef(m_test)), 2)
+# SDs
+round(cbind(train = summary(m_final)$coefficients[, 2],
+            test  = summary(m_test)$coefficients[, 2]), 2)
+
+# Correlation and error with predicted values
+pred <- predict(m_final, newdata = test_bin)
+c(RMSE = sqrt(mean((test_bin$Demqol_staff - pred)^2)),
+  R2_test = cor(test_bin$Demqol_staff, pred)^2)
+
+# Results
+s <- summary(m_final)
+ct_cl <- coeftest(m_final, vcov = V_cl)
+results <- list(
+  model    = m_final,
+  coefs    = cbind(s$coefficients, confint(m_final)),          # model-based: beta, SE, t, p, 95% CI
+  coefs_cl = cbind(ct_cl[, 1:4], coefci(m_final, vcov = V_cl)), # cluster-robust (use these in the report)
+  fit      = c(n = nobs(m_final), R2 = s$r.squared, adjR2 = s$adj.r.squared,
+               sigma = s$sigma, s$fstatistic, ICC = icc),
+  test     = c(n = nrow(test_cc),
+               RMSE = sqrt(mean((test_cc$Demqol_staff - pred)^2)),
+               R2_test = cor(test_cc$Demqol_staff, pred)^2)
+)
+
+saveRDS(m_final, here("R", "m_final_glm.rds"))
+saveRDS(results, here("R", "results_glm.rds"))
