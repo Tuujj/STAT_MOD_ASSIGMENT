@@ -129,3 +129,34 @@ MSE_C <- as.numeric(SSE_C) / (n_total - 4)
 
 est_var_beta_C <- MSE_C * solve(XTX_C)
 se_beta_C <- sqrt(diag(est_var_beta_C))
+
+
+se_groups_mean <- y_groups_sd / sqrt(N_groups)
+
+# model based: fitted mean per group
+fit_A <- as.numeric(X_A %*% est_beta_A)
+fit_B <- as.numeric(X_B %*% est_beta_B)
+fit_C <- as.numeric(X_C %*% est_beta_C)
+
+# SE of fitted mean 
+se_fit_A <- sqrt(diag(X_A %*% est_var_beta_A %*% t(X_A)))
+se_fit_B <- sqrt(diag(X_B %*% est_var_beta_B %*% t(X_B)))
+se_fit_C <- sqrt(diag(X_C %*% est_var_beta_C %*% t(X_C)))
+
+# plot: black = Table 1 mean +- SE, red = model estimate +- SE
+servings <- rep(x, 2)
+
+plot_fit <- function(fit, se_fit, title) {
+  plot(servings, y_groups_mean, pch = 16, xlim = c(-0.2, 3.3), ylim = c(11, 22), main = title,
+       xlab = "Servings (0-3)", ylab = "Physical activity (MET-hr/wk)")
+  arrows(servings, y_groups_mean - se_groups_mean, servings, y_groups_mean + se_groups_mean,
+         angle = 90, code = 3, length = 0.05)
+  points(servings + 0.1, fit, col = "red")
+  arrows(servings + 0.1, fit - se_fit, servings + 0.1, fit + se_fit,
+         angle = 90, code = 3, length = 0.05, col = "red")
+}
+
+par(mfrow = c(1, 3))
+plot_fit(fit_A, se_fit_A, "Model A")
+plot_fit(fit_B, se_fit_B, "Model B")
+plot_fit(fit_C, se_fit_C, "Model C")
