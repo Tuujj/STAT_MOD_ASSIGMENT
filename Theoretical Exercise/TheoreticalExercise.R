@@ -44,4 +44,88 @@ sd <- sqrt(var)
 # Question 2
 ## Model A
 
+N_nhs <- N
+y_nhs_mean <- y_mean
+y_nhs_sd <- y_SD
 
+N_hpfs <- c(1627, 1058, 1338, 400)
+y_hpfs_mean <- c(20.6, 19.2, 18.8, 19.7)
+y_hpfs_sd <- c(28.6, 23.8, 27.0, 27.7)
+
+N_groups <- c(N_nhs, N_hpfs)
+y_groups_mean <- c(y_nhs_mean, y_hpfs_mean)
+y_groups_sd <- c(y_nhs_sd, y_hpfs_sd)
+
+n_total <- sum(N_groups)
+
+# one row per group
+X_A <- matrix(c(1, 0, 0,
+                1, 1, 0,
+                1, 2, 0,
+                1, 3, 0,
+                1, 0, 1,
+                1, 1, 1,
+                1, 2, 1,
+                1, 3, 1), ncol = 3, byrow = TRUE)
+
+# weights
+W <- diag(N_groups)
+
+XTX_A <- t(X_A) %*% W %*% X_A
+XTY_A <- t(X_A) %*% W %*% y_groups_mean
+
+est_beta_A <- solve(XTX_A) %*% XTY_A
+
+
+YTY <- sum((N_groups - 1) * y_groups_sd^2 + N_groups * y_groups_mean^2)
+
+SSE_A <- YTY - t(est_beta_A) %*% XTY_A
+MSE_A <- as.numeric(SSE_A) / (n_total - 3)
+
+est_var_beta_A <- MSE_A * solve(XTX_A)
+se_beta_A <- sqrt(diag(est_var_beta_A))
+
+
+## Model B
+# columns: intercept, 3 dummies for the 4 categories, H
+X_B <- matrix(c(1, 0, 0, 0, 0,
+                1, 1, 0, 0, 0,
+                1, 0, 1, 0, 0,
+                1, 0, 0, 1, 0,
+                1, 0, 0, 0, 1,
+                1, 1, 0, 0, 1,
+                1, 0, 1, 0, 1,
+                1, 0, 0, 1, 1), ncol = 5, byrow = TRUE)
+
+XTX_B <- t(X_B) %*% W %*% X_B
+XTY_B <- t(X_B) %*% W %*% y_groups_mean
+
+est_beta_B <- solve(XTX_B) %*% XTY_B
+
+SSE_B <- YTY - t(est_beta_B) %*% XTY_B
+MSE_B <- as.numeric(SSE_B) / (n_total - 5)
+
+est_var_beta_B <- MSE_B * solve(XTX_B)
+se_beta_B <- sqrt(diag(est_var_beta_B))
+
+## Model C
+# columns: intercept, x, H, x*H
+X_C <- matrix(c(1, 0, 0, 0,
+                1, 1, 0, 0,
+                1, 2, 0, 0,
+                1, 3, 0, 0,
+                1, 0, 1, 0,
+                1, 1, 1, 1,
+                1, 2, 1, 2,
+                1, 3, 1, 3), ncol = 4, byrow = TRUE)
+
+XTX_C <- t(X_C) %*% W %*% X_C
+XTY_C <- t(X_C) %*% W %*% y_groups_mean
+
+est_beta_C <- solve(XTX_C) %*% XTY_C
+
+SSE_C <- YTY - t(est_beta_C) %*% XTY_C
+MSE_C <- as.numeric(SSE_C) / (n_total - 4)
+
+est_var_beta_C <- MSE_C * solve(XTX_C)
+se_beta_C <- sqrt(diag(est_var_beta_C))
