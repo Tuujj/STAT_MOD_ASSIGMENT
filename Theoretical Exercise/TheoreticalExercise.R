@@ -185,3 +185,20 @@ P_H1 <-c(Y_hat1 - tcritical *SE_pred1,
 #Because of the aforementioned, despite the intervals being wide, it seems more likely that the coverage will be 
 #lower than expected.
  
+# Question 4
+
+# H_0 → Y is linear in X (model A)
+# H_A → Y is not linear in X (model B)
+
+# Extra sum of squares F-test (for nested models → model A is nested in model B)
+
+p_A = 3 # number of parameters A
+p_B = 5 # number of parameters B
+
+F_AB <- ((SSE_A - SSE_B)/(p_B - p_A)) / (SSE_B/(n_total - p_B))
+
+p <- pf(as.numeric(F_AB), df1 = p_B - p_A, df2 = n_total - p_B, lower.tail= FALSE)
+
+F_AB; p
+
+qf(0.95, 2, n_total - 5)   # critical value
