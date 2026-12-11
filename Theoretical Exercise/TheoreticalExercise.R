@@ -202,3 +202,50 @@ p <- pf(as.numeric(F_AB), df1 = p_B - p_A, df2 = n_total - p_B, lower.tail= FALS
 F_AB; p
 
 qf(0.95, 2, n_total - 5)   # critical value
+
+
+
+# Question 5
+
+# NHS: H = 0, so model C reduces to b0 + b1*x
+cbind(Q1 = c(b_0, b_1), C = est_beta_C[1:2])
+
+# standard errors Q1 (SLR formulas)
+se_b0_Q1 <- sqrt(var * (1/N_total + x_total_mean^2/SS_xx))
+se_b1_Q1 <- sqrt(var / SS_xx)
+
+cbind(Q1 = c(se_b0_Q1, se_b1_Q1), C = se_beta_C[1:2])
+
+# residual variance
+c(Q1 = var, C = MSE_C)
+
+# The NHS estimates are identical (intercept 15.19, slope -1.04). With H = 0 model C 
+# reduces to Q1, and the interaction gives HPFS its own intercept and slope, so HPFS 
+# doesn't affect the NHS line.
+# The SEs are about 23% larger in model C (slope 0.249 vs 0.202), because model C pools 
+# the residual variance over both cohorts (472 vs 309), and HPFS is more variable.
+# So the mean model for NHS is the same, but model C also assumes equal variance in both 
+# cohorts. Q1 only assumes it within NHS.
+
+
+# Question 6
+
+# variance per group
+cbind(mean = y_groups_mean, sd = y_groups_sd, var = y_groups_sd^2)
+
+# ratio largest / smallest variance
+max(y_groups_sd^2) / min(y_groups_sd^2)
+
+# mean / SD per group: if small, a normal distribution puts a lot of mass below 0
+y_groups_mean / y_groups_sd
+pnorm(0, mean = y_groups_mean, sd = y_groups_sd)
+
+# No, two assumptions are clearly violated.
+# - Equal variance: HPFS variances (566-818) are up to 3 times those of NHS (262-335).
+#   This makes the SEs of model C unreliable.
+# - Normality: the SD is larger than the mean in every group, so a normal distribution 
+#   would give 20-24% of people negative activity, which is impossible. The data are 
+#   right-skewed. With this n the CLT helps for the coefficients, but not for the 
+#   prediction interval of Q3 (lower bound -24).
+# Linearity is less of a problem: the F-test of Q4 (model A vs B) does not reject it 
+# (p = 0.087). Independence is plausible but can't be checked from Table 1.
