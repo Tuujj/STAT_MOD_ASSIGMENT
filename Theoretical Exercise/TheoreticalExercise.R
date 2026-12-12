@@ -175,15 +175,9 @@ SE_pred1 <-sqrt(MSE_C *(1+h))
 # Prediction intervals
 tcritical <- qt(0.975, df=11353)
 
-lower <- 
 P_H1 <-c(Y_hat1 - tcritical *SE_pred1,
          Y_hat1 + tcritical *SE_pred1) 
 
-# This prediction interval is not likely to have 95% nominal coverage. For one, the standard deviations 
-#(and in effect variances) seem high and varied per cohort. This will affect the assumption of homoscedasticity. 
-#Second, the data only involves group means and not individual observations. Thus, it can be expected to be less precise, 
-#Because of the aforementioned, despite the intervals being wide, it seems more likely that the coverage will be 
-#lower than expected.
  
 # Question 4
 
