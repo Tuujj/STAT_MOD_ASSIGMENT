@@ -208,7 +208,11 @@ round(cbind(train = summary(m_final)$coefficients[, 2],
             test  = summary(m_test)$coefficients[, 2]), 2)
 
 # Correlation and error with predicted values
-pred <- predict(m_final, newdata = test_bin)
+pred <- predict(m_final, newdata = test_bin, type="response")
+
+class(m_final)
+family(m_final)
+
 c(RMSE = sqrt(mean((test_bin$Demqol_staff - pred)^2)),
   R2_test = cor(test_bin$Demqol_staff, pred)^2)
 
@@ -228,3 +232,4 @@ results <- list(
 
 saveRDS(m_final, here("R", "m_final_glm.rds"))
 saveRDS(results, here("R", "results_glm.rds"))
+
