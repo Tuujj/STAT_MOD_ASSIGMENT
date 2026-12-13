@@ -164,19 +164,24 @@ plot_fit(fit_C, se_fit_C, "Model C")
 
 # Question 3
 
-X_h1 <- matrix(c( 1, 3, 1, 3),
-               nrow = 1)
-Y_hat1 <- X_h1 %*% est_beta_C
 
-h <- (X_h1 %*% solve(t(X_C) %*% W %*% X_C) %*% t(X_h1))
+X_h <- matrix(c( 1, 3, 1, 3),
+               nrow = 1)
+
+# Calculating Yhat
+Y_hat <- X_h %*% est_beta_C
+
+# Solving S^2Pred
+h <- (X_h %*% solve(t(X_C) %*% W %*% X_C) %*% t(X_h))
 
 SE_pred1 <-sqrt(MSE_C *(1+h))
 
-# Prediction intervals
+# Solving the t-critical value
 tcritical <- qt(0.975, df=11353)
 
-P_H1 <-c(Y_hat1 - tcritical *SE_pred1,
-         Y_hat1 + tcritical *SE_pred1) 
+# Prediction interval
+P_H <-c(Y_hat - tcritical *SE_pred1,
+         Y_hat + tcritical *SE_pred1)  
 
  
 # Question 4
